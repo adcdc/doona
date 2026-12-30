@@ -1,4 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {pinnedProfile} from '../../api/profiles';
+import {sessionToken} from '../../api/session';
 import {useLang, type Lang} from '../../i18n';
 import {Button, Card, ConfirmDialog, Disclosure, InlineAlert, Kv, Link} from '../../ui/ui';
 
@@ -131,6 +133,13 @@ function pickCopy(lang: Lang) {
   return COPY.en;
 }
 
+function resolveConnection(fallbackBase: string, fallbackToken: string): {base: string; bearer: string} {
+  const profile = pinnedProfile();
+  const base = (profile?.api || fallbackBase || '').trim().replace(/\/+$/, '');
+  const bearer = (profile?.api ? sessionToken(profile.id, profile.api) : null) || profile?.token || fallbackToken || '';
+  return {base, bearer};
+}
+
 function buildUrl(baseUrl: string, query: string): string {
   const base = baseUrl.trim().replace(/\/+$/, '');
   return `${base}/api/v1/x-honk/system/update${query}`;
@@ -151,22 +160,20 @@ export function SystemUpdateCard({baseUrl, token, disabled}: {baseUrl: string; t
   const targetTagRef = useRef<string | null>(null);
   const seenRunningRef = useRef(false);
 
-  const authHeaders = useCallback(
-    (json = false): HeadersInit => {
-      const headers: Record<string, string> = {Accept: 'application/json'};
-      if (json) headers['Content-Type'] = 'application/json';
-      if (token) headers.Authorization = `Bearer ${token}`;
-      return headers;
-    },
-    [token]
-  );
+  const makeHeaders = useCallback((bearer: string, json = false): HeadersInit => {
+    const headers: Record<string, string> = {Accept: 'application/json'};
+    if (json) headers['Content-Type'] = 'application/json';
+    if (bearer) headers.Authorization = `Bearer ${bearer}`;
+    return headers;
+  }, []);
 
   const fetchStatus = useCallback(
     async (checkRemote: boolean): Promise<UpdateResponse | null> => {
-      const url = buildUrl(baseUrl, checkRemote ? '?check=1' : '?status_only=1');
+      const {base, bearer} = resolveConnection(baseUrl, token);
+      const url = buildUrl(base, checkRemote ? '?check=1' : '?status_only=1');
       const response = await fetch(url, {
         method: 'GET',
-        headers: authHeaders(false),
+        headers: makeHeaders(bearer, false),
         credentials: 'include',
         cache: 'no-store'
       });
@@ -191,7 +198,7 @@ export function SystemUpdateCard({baseUrl, token, disabled}: {baseUrl: string; t
       }));
       return data;
     },
-    [baseUrl, authHeaders]
+    [baseUrl, token, makeHeaders]
   );
 
   useEffect(() => {
@@ -273,9 +280,10 @@ export function SystemUpdateCard({baseUrl, token, disabled}: {baseUrl: string; t
     targetTagRef.current = tag ?? null;
     seenRunningRef.current = false;
     try {
-      const response = await fetch(buildUrl(baseUrl, ''), {
+      const {base, bearer} = resolveConnection(baseUrl, token);
+      const response = await fetch(buildUrl(base, ''), {
         method: 'POST',
-        headers: authHeaders(true),
+        headers: makeHeaders(bearer, true),
         credentials: 'include',
         body: JSON.stringify({tag, force})
       });
