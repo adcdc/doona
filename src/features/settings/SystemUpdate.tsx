@@ -154,6 +154,7 @@ export function SystemUpdateCard({baseUrl, token, disabled}: {baseUrl: string; t
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [polling, setPolling] = useState(false);
+  const [justSucceeded, setJustSucceeded] = useState(false);
   const [transientOffline, setTransientOffline] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const initialTagRef = useRef<string | null>(null);
@@ -234,6 +235,7 @@ export function SystemUpdateCard({baseUrl, token, disabled}: {baseUrl: string; t
           const switched = targetTagRef.current !== null && data.current_tag === targetTagRef.current && data.current_tag !== initialTagRef.current;
           if (data.state === 'succeeded' || switched) {
             setPolling(false);
+            setJustSucceeded(true);
             setErrorText(null);
             return;
           }
@@ -260,6 +262,7 @@ export function SystemUpdateCard({baseUrl, token, disabled}: {baseUrl: string; t
 
   const handleCheck = async () => {
     setChecking(true);
+    setJustSucceeded(false);
     setErrorText(null);
     try {
       const data = await fetchStatus(true);
@@ -275,6 +278,7 @@ export function SystemUpdateCard({baseUrl, token, disabled}: {baseUrl: string; t
     const tag = info?.latest_tag ?? undefined;
     const force = info ? !info.has_update : false;
     setStarting(true);
+    setJustSucceeded(false);
     setErrorText(null);
     initialTagRef.current = info?.current_tag ?? null;
     targetTagRef.current = tag ?? null;
@@ -307,7 +311,7 @@ export function SystemUpdateCard({baseUrl, token, disabled}: {baseUrl: string; t
   const stateLabel =
     polling || info?.state === 'running'
       ? c.stateRunning
-      : info?.state === 'succeeded'
+      : justSucceeded
         ? c.stateSucceeded
         : info?.state === 'failed'
           ? c.stateFailed
@@ -333,9 +337,10 @@ export function SystemUpdateCard({baseUrl, token, disabled}: {baseUrl: string; t
           {(polling || transientOffline) && (
             <InlineAlert tone="informative">{transientOffline ? c.restarting : (info?.message ?? c.starting)}</InlineAlert>
           )}
-          {!polling && info?.state === 'succeeded' && (
+          {!polling && justSucceeded && info && (
             <InlineAlert
               tone="informative"
+              onClose={() => setJustSucceeded(false)}
               action={
                 <Button accent onPress={() => window.location.reload()}>
                   {c.reloadPage}
@@ -345,10 +350,10 @@ export function SystemUpdateCard({baseUrl, token, disabled}: {baseUrl: string; t
               {c.succeededBanner(info.target_tag ?? info.current_tag)}
             </InlineAlert>
           )}
-          {!polling && info?.has_update && info.latest_tag && info.state !== 'succeeded' && (
+          {!polling && !justSucceeded && info?.has_update && info.latest_tag && (
             <InlineAlert tone="informative">{c.updateAvailable(info.latest_tag)}</InlineAlert>
           )}
-          {!polling && info?.latest_tag && info.has_update === false && info.state !== 'succeeded' && !errorText && (
+          {!polling && !justSucceeded && info?.latest_tag && info.has_update === false && !errorText && (
             <p className="rp-label">{c.upToDate}</p>
           )}
           {errorText && <InlineAlert tone="negative">{errorText}</InlineAlert>}
