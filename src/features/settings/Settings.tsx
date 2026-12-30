@@ -28,6 +28,7 @@ import {SessionSettings} from './SessionSettings';
 import {RuntimeSettingsCard} from './RuntimeSettings';
 import {GeodataSettingsCard} from './GeodataSettings';
 import {ProbeSettingsCard} from './ProbeSettings';
+import {SystemUpdateCard} from './SystemUpdate';
 import {useCopyDiagnostics, useDiagnostics} from '../shared/useCopyDiagnostics';
 import {About} from '../../shell/About';
 import {openShortcuts} from '../../shell/shortcutEvents';
@@ -53,6 +54,7 @@ export function Settings({query}: PageProps) {
     staleLogin,
     loginReason,
     firstRun,
+    saved,
     error,
     retry,
     api,
@@ -311,27 +313,30 @@ export function Settings({query}: PageProps) {
     ),
     probes: <ProbeSettingsCard />,
     about: (
-      <Card level={2} title={t(cards.about.titleKey)} titleId={cards.about.headingId}>
-        {versionWarning && (
-          <Light small tone="warn">
-            {versionWarning}
-          </Light>
-        )}
-        <ActionHelp reason={!recorded.length ? t('settings.copyErrorsNone') : null}>
-          <div className="rp-cluster">
-            <About trigger={<Button>{t('about.title')}</Button>} />
-            <Button onPress={openShortcuts}>{t('shell.shortcuts')}</Button>
-            <Link appearance="button" href={guide} external>
-              {t('shell.guide')}
-            </Link>
-            <Button isDisabled={!recorded.length} onPress={() => void copyDiagnostics()}>
-              {t('settings.copyErrors')}
-            </Button>
-            {install && <Button onPress={install}>{t('settings.install')}</Button>}
-            {installHint && <p className="rp-note">{installHint}</p>}
-          </div>
-        </ActionHelp>
-      </Card>
+      <Fragment>
+        <Card level={2} title={t(cards.about.titleKey)} titleId={cards.about.headingId}>
+          {versionWarning && (
+            <Light small tone="warn">
+              {versionWarning}
+            </Light>
+          )}
+          <ActionHelp reason={!recorded.length ? t('settings.copyErrorsNone') : null}>
+            <div className="rp-cluster">
+              <About trigger={<Button>{t('about.title')}</Button>} />
+              <Button onPress={openShortcuts}>{t('shell.shortcuts')}</Button>
+              <Link appearance="button" href={guide} external>
+                {t('shell.guide')}
+              </Link>
+              <Button isDisabled={!recorded.length} onPress={() => void copyDiagnostics()}>
+                {t('settings.copyErrors')}
+              </Button>
+              {install && <Button onPress={install}>{t('settings.install')}</Button>}
+              {installHint && <p className="rp-note">{installHint}</p>}
+            </div>
+          </ActionHelp>
+        </Card>
+        <SystemUpdateCard baseUrl={saved.api ?? ''} token={saved.token} disabled={demo} />
+      </Fragment>
     )
   };
 

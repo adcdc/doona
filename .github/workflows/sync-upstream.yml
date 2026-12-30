@@ -1,0 +1,55 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-upstream-doona
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ github.token }}
+
+      - name: Merge upstream main if new commits exist
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/Zakkaus/doona.git 2>/dev/null || git remote set-url upstream https://github.com/Zakkaus/doona.git
+          git fetch --tags upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with upstream/main."
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git merge --no-edit upstream/main; then
+            git push origin HEAD:main
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort || true
+            title="上游同步冲突 (Zakkaus/doona)"
+            body="自动合并 \`Zakkaus/doona\` 的 \`main\` 分支时发生冲突，请手动解决冲突后推送。"
+            existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+            if [[ -z "$existing" ]]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+            else
+              gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
+            fi
+            exit 1
+          fi
